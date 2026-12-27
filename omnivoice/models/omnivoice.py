@@ -61,6 +61,7 @@ from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS, AttentionInterf
 from transformers.models.auto import CONFIG_MAPPING, AutoConfig
 
 from omnivoice.utils.audio import (
+    collapse_to_mono,
     cross_fade_chunks,
     fade_and_pad_audio,
     load_audio,
@@ -772,7 +773,7 @@ class OmniVoice(PreTrainedModel):
             if waveform.ndim == 1:
                 waveform = waveform[np.newaxis, :]
             if waveform.shape[0] > 1:
-                waveform = np.mean(waveform, axis=0, keepdims=True)
+                waveform = collapse_to_mono(waveform)
             if sr != self.sampling_rate:
                 waveform = torchaudio.functional.resample(
                     torch.from_numpy(waveform),

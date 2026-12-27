@@ -41,6 +41,27 @@ from pydub.silence import detect_leading_silence, detect_nonsilent, split_on_sil
 logger = logging.getLogger(__name__)
 
 
+def collapse_to_mono(data: np.ndarray) -> np.ndarray:
+    """Collapse (C, T) audio to (1, T) without cancelling anti-phase stereo.
+
+    Channels are averaged, except when the first two are strongly
+    anti-correlated: averaging those nearly silences the signal, so the louder
+    of the two is kept instead.
+    """
+    if data.shape[0] >= 2:
+        left, right = data[0], data[1]
+        if np.std(left) > 1e-8 and np.std(right) > 1e-8:
+            corr = float(np.corrcoef(left, right)[0, 1])
+            if corr < -0.9:
+                logger.warning(
+                    "Anti-phase stereo input (corr=%.3f); using the louder channel.",
+                    corr,
+                )
+                louder = left if np.mean(left**2) >= np.mean(right**2) else right
+                return louder[np.newaxis, :]
+    return np.mean(data, axis=0, keepdims=True)
+
+
 # ---------------------------------------------------------------------------
 # Loading
 # ---------------------------------------------------------------------------
@@ -144,7 +165,7 @@ def load_audio(audio_path: str, sampling_rate: int) -> np.ndarray:
     data, sr = load_waveform(audio_path)
 
     if data.shape[0] > 1:
-        data = np.mean(data, axis=0, keepdims=True)
+        data = collapse_to_mono(data)
     if sr != sampling_rate:
         data = torchaudio.functional.resample(
             torch.from_numpy(data), orig_freq=sr, new_freq=sampling_rate
@@ -172,7 +193,7 @@ def load_audio_bytes(raw: bytes, sampling_rate: int) -> np.ndarray:
         data, sr = _decode_with_ffmpeg(raw, is_bytes=True)
 
     if data.shape[0] > 1:
-        data = np.mean(data, axis=0, keepdims=True)
+        data = collapse_to_mono(data)
     if sr != sampling_rate:
         data = torchaudio.functional.resample(
             torch.from_numpy(data), orig_freq=sr, new_freq=sampling_rate

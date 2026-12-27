@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from omnivoice.utils.audio import cross_fade_chunks
+from omnivoice.utils.audio import collapse_to_mono, cross_fade_chunks
 
 
 def test_cross_fade_short_middle_chunk():
@@ -43,3 +43,21 @@ def test_cross_fade_preserves_rounding_before_dtype_promotion():
         merged[0, 8:12], fade_in.astype(np.float16) * fade_out
     )
     np.testing.assert_array_equal(merged[0, -4:], fade_in)
+
+
+def test_collapse_to_mono_keeps_anti_phase_stereo_audible():
+    tone = np.sin(np.linspace(0, 100, 2400, dtype=np.float32))
+    np.testing.assert_array_equal(
+        collapse_to_mono(np.stack([0.5 * tone, -tone])), -tone[np.newaxis]
+    )
+
+
+def test_collapse_to_mono_averages_ordinary_channels():
+    tone = np.sin(np.linspace(0, 100, 2400, dtype=np.float32))
+    stereo = np.stack([tone, 0.5 * tone])
+    np.testing.assert_allclose(
+        collapse_to_mono(stereo), 0.75 * tone[np.newaxis], rtol=1e-6
+    )
+    silent = np.zeros((2, 10), dtype=np.float32)
+    assert collapse_to_mono(silent).shape == (1, 10)
+    assert collapse_to_mono(tone[np.newaxis]).shape == (1, 2400)
