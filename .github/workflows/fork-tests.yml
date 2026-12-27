@@ -1,0 +1,62 @@
+name: Fork tests
+on:
+  push:
+    branches: [enhanced]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        suite: [unit, speech, demo]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+      GRADIO_ANALYTICS_ENABLED: "False"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: ffmpeg
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          else choco install ffmpeg -y --no-progress; fi
+          ffmpeg -version | head -1
+      - name: Install
+        run: |
+          pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q ".[lora,audiobook]" transformers==5.22.1 gradio==6.31.0 pytest
+          python -c "import omnivoice, torch; print(omnivoice.__file__, torch.__version__)"
+      - name: Unit and LoRA tests
+        if: matrix.suite == 'unit'
+        run: |
+          python -c "from huggingface_hub import snapshot_download as s; print(s('k2-fsa/OmniVoice'))" | tail -1 > model.txt
+          OMNIVOICE_TEST_MODEL_PATH="$(cat model.txt)" python -m pytest -q -rs tests
+      - name: Speech, fork
+        if: matrix.suite == 'speech'
+        run: python .github/smoke/speech.py new out
+      - name: Speech, released 0.2.1 for comparison
+        if: matrix.suite == 'speech'
+        run: |
+          pip install -q --no-deps --target old omnivoice==0.2.1
+          cp .github/smoke/speech.py out/speech.py
+          PYTHONPATH="$PWD/old" python out/speech.py old out
+      - name: Web demo
+        if: matrix.suite == 'demo'
+        run: python .github/smoke/demo.py
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.suite != 'unit'
+        with:
+          name: audio-${{ matrix.suite }}-${{ matrix.os }}
+          path: |
+            out/*.wav
+            books/*.mp3
+          if-no-files-found: ignore
