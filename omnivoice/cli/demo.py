@@ -1081,16 +1081,22 @@ by Xiaomi AI Lab Next-gen Kaldi team.
                     _save_voice_from_clip,
                     inputs=[ab_voice_name, ab_ref_audio, ab_ref_text, ab_lang],
                     outputs=[ab_voice_status, ab_saved],
+                ).then(
+                    _voice_choices, outputs=ab_delete_target
                 )
                 ab_save_design.click(
                     _save_voice_from_design,
                     inputs=[ab_voice_name, ab_instruct, ab_lang],
                     outputs=[ab_voice_status, ab_saved],
+                ).then(
+                    _voice_choices, outputs=ab_delete_target
                 )
                 ab_delete.click(
                     _delete_saved_voice,
                     inputs=ab_delete_target,
                     outputs=[ab_voice_status, ab_saved],
+                ).then(
+                    _voice_choices, outputs=ab_delete_target
                 )
                 ab_preview_btn.click(
                     _preview_books,
@@ -1162,6 +1168,11 @@ def main(argv=None) -> int:
         server_port=args.port,
         share=args.share,
         root_path=args.root_path,
+        # Gradio only serves files from the working directory by default.
+        allowed_paths=[
+            str(Path(args.output_dir).expanduser().resolve()),
+            str(voice_store.VOICES_DIR.resolve()),
+        ],
     )
     return 0
 
