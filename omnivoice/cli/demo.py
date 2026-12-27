@@ -426,9 +426,10 @@ def build_demo(
             return (
                 f"Saved voice **{voice['name']}** (reference clip).",
                 _voice_choices(voice["name"]),
+                _voice_choices(),
             )
         except Exception as exc:  # noqa: BLE001 - surfaced in the UI
-            return f"Could not save the voice: {exc}", _voice_choices()
+            return f"Could not save the voice: {exc}", _voice_choices(), _voice_choices()
 
     def _save_voice_from_design(name, instruct, language):
         try:
@@ -437,19 +438,20 @@ def build_demo(
             return (
                 f"Saved voice design **{voice['name']}**.",
                 _voice_choices(voice["name"]),
+                _voice_choices(),
             )
         except VoiceError as exc:
-            return f"Could not save the voice: {exc}", _voice_choices()
+            return f"Could not save the voice: {exc}", _voice_choices(), _voice_choices()
 
     def _delete_saved_voice(saved):
         try:
             if not saved:
-                return "Pick a voice to delete.", _voice_choices()
+                return "Pick a voice to delete.", _voice_choices(), _voice_choices()
             voice_store.delete_voice(saved)
             prompt_cache.pop(saved, None)
-            return f"Deleted **{saved}**.", _voice_choices()
+            return f"Deleted **{saved}**.", _voice_choices(), _voice_choices()
         except VoiceError as exc:
-            return str(exc), _voice_choices()
+            return str(exc), _voice_choices(), _voice_choices()
 
     def _book_paths(file_paths):
         """Gradio hands back a list for multiple uploads, a single path for one."""
@@ -1080,23 +1082,17 @@ by Xiaomi AI Lab Next-gen Kaldi team.
                 ab_save_clone.click(
                     _save_voice_from_clip,
                     inputs=[ab_voice_name, ab_ref_audio, ab_ref_text, ab_lang],
-                    outputs=[ab_voice_status, ab_saved],
-                ).then(
-                    _voice_choices, outputs=ab_delete_target
+                    outputs=[ab_voice_status, ab_saved, ab_delete_target],
                 )
                 ab_save_design.click(
                     _save_voice_from_design,
                     inputs=[ab_voice_name, ab_instruct, ab_lang],
-                    outputs=[ab_voice_status, ab_saved],
-                ).then(
-                    _voice_choices, outputs=ab_delete_target
+                    outputs=[ab_voice_status, ab_saved, ab_delete_target],
                 )
                 ab_delete.click(
                     _delete_saved_voice,
                     inputs=ab_delete_target,
-                    outputs=[ab_voice_status, ab_saved],
-                ).then(
-                    _voice_choices, outputs=ab_delete_target
+                    outputs=[ab_voice_status, ab_saved, ab_delete_target],
                 )
                 ab_preview_btn.click(
                     _preview_books,
